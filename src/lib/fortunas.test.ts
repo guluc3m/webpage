@@ -53,6 +53,21 @@ test('multi-line quotes are left untouched', () => {
   assert.equal(formatFortuna({ quote: raw, author: 'X' }).quote, raw);
 });
 
+test('multi-line action followed by a dialogue list is left untouched', () => {
+  const raw = '*Suena un móvil*\n- Profesor: "¿Puedes responder fuera?"';
+  assert.equal(formatFortuna({ quote: raw, author: 'X' }).quote, raw);
+});
+
+test('multi-line action followed by a spoken line wraps the spoken line in guillemets', () => {
+  assert.equal(
+    formatFortuna({
+      quote: '*Alumno le deja un mando de diapositivas*\nTe diría que me hicieses padre, pero ya sería la cuarta vez.',
+      author: 'X',
+    }).quote,
+    '*Alumno le deja un mando de diapositivas*\n«Te diría que me hicieses padre, pero ya sería la cuarta vez.»',
+  );
+});
+
 test('preserves an empty author', () => {
   assert.equal(formatFortuna({ quote: 'Sin autor.', author: '' }).author, '');
 });

@@ -15,6 +15,7 @@ export interface Fortuna {
 }
 
 const isMultiline = (s: string): boolean => /\r\n|\r|\n/.test(s);
+const isAction = (line: string): boolean => /^\*[^*\n]+\*$/.test(line);
 
 /**
  * Transforms the one-line setup/action into multiple lines. Supports multiple delimeters.
@@ -44,39 +45,50 @@ function splitAtActions(s: string): string {
  * Formats the fortuna by adding guillemets in the correct places and other things
  */
 export function formatFortuna({ quote, author }: Fortuna): Fortuna {
-  let q = quote;
-
-  if (!isMultiline(q)) {
-    // remove stray "."
-    if (q.endsWith('.') && !q.endsWith('...')) {
-      q = q.slice(0, -1);
+  if (isMultiline(quote)) {
+    const lines = quote.split('\n');
+    // Multiline action + spoken line gets the same treatment as single-line setups,
+    // while multi-speaker dialogues (- Speaker: "...") and already-quoted lines stay untouched.
+    if (
+      lines.length > 1 &&
+      isAction(lines[0]) &&
+      lines[1].trim() &&
+      !isAction(lines[1]) &&
+      !/^[-"«]/.test(lines[1].trimStart())
+    ) {
+      lines[1] = `«${lines[1]}»`;
+      return { quote: lines.join('\n'), author };
     }
-
-    // normalise stray guillemets
-    q = q.replace('«', '"').replace('»', '"');
-
-    // split setup/action
-    q = splitAtActions(q);
-
-    // add guillemets to the quote, leaving setup/action lines alone.
-    const lines = q.split('\n');
-    const isAction = (line: string): boolean => /^\*[^*\n]+\*$/.test(line);
-
-    if (lines.some(isAction)) {
-      let quoteFound = false;
-      q = lines
-        .map((line) => {
-          if (isAction(line) || quoteFound) return line;
-          quoteFound = true;
-          return `«${line}»`;
-        })
-        .join('\n');
-    } else {
-      q = `«${q}»`;
-    }
+    return { quote, author };
   }
 
-  // multilines are left untouched
+  let q = quote;
+
+  // remove stray "."
+  if (q.endsWith('.') && !q.endsWith('...')) {
+    q = q.slice(0, -1);
+  }
+
+  // normalise stray guillemets
+  q = q.replace('«', '"').replace('»', '"');
+
+  // split setup/action
+  q = splitAtActions(q);
+
+  // add guillemets to the quote, leaving setup/action lines alone.
+  const lines = q.split('\n');
+  if (lines.some(isAction)) {
+    let quoteFound = false;
+    q = lines
+      .map((line) => {
+        if (isAction(line) || quoteFound) return line;
+        quoteFound = true;
+        return `«${line}»`;
+      })
+      .join('\n');
+  } else {
+    q = `«${q}»`;
+  }
 
   return { quote: q, author };
 }
