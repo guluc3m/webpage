@@ -27,6 +27,7 @@ import GulEyebrow from '@components/common/gul-Eyebrow.astro';
 import GulDecryptText from '@components/common/gul-DecryptText.astro';
 import GulButton from '@components/common/gul-Button.astro';
 import GulAchievement from '@components/common/gul-Achievement.astro';
+import PixelDissolve from '@components/common/PixelDissolve.astro';
 import { loadFortunas } from '@lib/fortunas.ts';
 import rawFortunas from '@data/fortunas.yaml?raw';
 
@@ -85,6 +86,20 @@ const fortuna = formattedFortunas[fortunaIndex];
       </span>
     </figure>
   </div>
+
+  <button
+    type="button"
+    class="absolute top-4 right-4 z-10 overflow-hidden rounded-md border border-gul-line bg-gul-bg px-3 py-2 font-mono text-sm font-semibold text-gul-ink transition-colors duration-100 hover:border-gul-ink hover:bg-gul-ink hover:text-gul-bg focus-visible:border-gul-ink focus-visible:bg-gul-ink focus-visible:text-gul-bg sm:top-6 sm:right-6"
+    data-game-of-life-toggle
+  >
+    <PixelDissolve variant="corner" />
+    <span class="relative z-10 inline-flex items-center gap-1">
+      <span aria-hidden="true" class="text-gul-blue" data-game-of-life-icon>
+        ❚❚
+      </span>
+      <span data-game-of-life-label>Pausar el juego</span>
+    </span>
+  </button>
 
   <GulAchievement
     id="fortunas-completadas"

@@ -5,7 +5,9 @@
  * Constraints:
  *  - cheap: big cells, low frame rate, no per-pixel work
  *  - pauses when scrolled out of view (IntersectionObserver)
- *  - respects `prefers-reduced-motion`: draws one static frame, never animates
+ *  - respects `prefers-reduced-motion`: starts paused on a static frame; the
+ *    pause button ([data-game-of-life-toggle]) still lets the visitor start it
+ *    and pause it again
  *  - ignores resize events caused by browser zoom (only DPR-stable resizes
  *    rebuild the grid) — otherwise zooming out inflates cols x rows and the
  *    O(cols*rows) simulation stalls the page
@@ -76,6 +78,7 @@ const tuxBitmap = await computeTuxBitmap(Buffer.from(tuxSvg), 100, 80); // 100 =
   // midió a ojo con la fortuna más larga. El Game of Life sigue corriendo
   // debajo; lo único que se salta es el overlay.
   const NO_TUX = '(max-width: 71.874rem), (max-aspect-ratio: 4 / 3)';
+  const STORAGE_KEY = 'gul:game-of-life-paused';
 
   const canvas = document.querySelector<HTMLCanvasElement>('[data-game-of-life]');
   const ctx = canvas?.getContext('2d');
@@ -152,18 +155,55 @@ const tuxBitmap = await computeTuxBitmap(Buffer.from(tuxSvg), 100, 80); // 100 =
     let last = 0;
     let running = false;
     let raf = 0;
+    // Reduced motion starts paused; a paused/running choice saved from a previous
+    // visit wins over that default. The visitor can always toggle it with the button.
+    function readSavedPaused(fallback: boolean) {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved === 'true' ? true : saved === 'false' ? false : fallback;
+      } catch {
+        return fallback; // no storage (private mode, blocked site data): use the default
+      }
+    }
+    function savePaused(value: boolean) {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(value));
+      } catch {
+        /* no storage: the choice just doesn't survive the visit */
+      }
+    }
+    let paused = readSavedPaused(reduceMotion);
+    let visible = false;
+    const toggles = document.querySelectorAll<HTMLButtonElement>('[data-game-of-life-toggle]');
+
+    function syncToggles() {
+      for (const toggle of toggles) {
+        toggle.dataset.paused = String(paused);
+        const label = toggle.querySelector<HTMLElement>('[data-game-of-life-label]');
+        const icon = toggle.querySelector<HTMLElement>('[data-game-of-life-icon]');
+        if (label) label.textContent = paused ? 'Reanudar el juego' : 'Pausar el juego';
+        if (icon) icon.textContent = paused ? '▶' : '❚❚';
+      }
+    }
+
     function loop(now: number) {
       if (!running) return;
       if (now - last >= STEP_MS) {
-        step();
+        // Pausing only freezes the automaton: the Tux reveal keeps advancing
+        // until it settles, then the loop stops itself if still paused.
+        if (!paused) step();
         if (revealStep < TUX_REVEAL_STEPS) revealStep++;
         draw();
         last = now;
+        if (paused && revealStep >= TUX_REVEAL_STEPS) {
+          stop();
+          return;
+        }
       }
       raf = requestAnimationFrame(loop);
     }
     const start = () => {
-      if (running || reduceMotion) return;
+      if (running) return;
       running = true;
       raf = requestAnimationFrame(loop);
     };
@@ -171,8 +211,23 @@ const tuxBitmap = await computeTuxBitmap(Buffer.from(tuxSvg), 100, 80); // 100 =
       running = false;
       cancelAnimationFrame(raf);
     };
+    // Run while on screen and either the game is running or the Tux reveal
+    // is still in progress (so pausing the game never freezes the reveal).
+    const syncRun = () => {
+      if (visible && (!paused || revealStep < TUX_REVEAL_STEPS)) start();
+      else stop();
+    };
 
     reset();
+    syncToggles();
+    for (const toggle of toggles) {
+      toggle.addEventListener('click', () => {
+        paused = !paused;
+        savePaused(paused);
+        syncRun();
+        syncToggles();
+      });
+    }
 
     // Browser zoom also fires 'resize' and inflates getBoundingClientRect()'s
     // CSS-px size, which would blow up cols x rows (and the O(cols*rows) sim
@@ -197,11 +252,14 @@ const tuxBitmap = await computeTuxBitmap(Buffer.from(tuxSvg), 100, 80); // 100 =
       lastWidth = window.innerWidth;
       if (!widthChanged && !window.matchMedia('(hover: hover)').matches) return;
       reset();
+      syncRun();
     });
 
-    // Only animate while the canvas is actually on screen.
-    new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop())).observe(
-      canvas,
-    );
+    // Only animate while the canvas is actually on screen and there is
+    // something left to animate (the game is running or Tux is revealing).
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncRun();
+    }).observe(canvas);
   }
 </script>
