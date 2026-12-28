@@ -18,6 +18,10 @@ interface NavLink {
   href: string;
   /** Icono del estado compacto en md+ (clave de ICONS). */
   icon?: string;
+  /** Pinta el enlace en el amarillo de la paleta (gul-amber) para destacarlo. */
+  highlight?: boolean;
+  /** Fecha ISO a partir de la cual el enlace deja de mostrarse. */
+  until?: string;
 }
 
 interface Props {
@@ -26,7 +30,12 @@ interface Props {
   class?: string;
 }
 
-const { links, class: className } = Astro.props;
+const { class: className } = Astro.props;
+// La web es estática: el filtro de build sólo quita los caducados al
+// recompilar; el script del final los oculta en el navegador mientras tanto.
+const links = Astro.props.links.filter((l) => !l.until || Date.now() < Date.parse(l.until));
+const linkColor = (l: NavLink) =>
+  l.highlight ? 'text-gul-amber' : 'text-gul-muted hover:text-gul-ink focus-visible:text-gul-ink';
 
 // External links get target/rel; in-page anchors and other site paths don't.
 const isExternal = (href: string) => href.startsWith('http');
@@ -66,7 +75,7 @@ const isCurrent = (href: string) => !isExternal(href) && Astro.url.pathname.star
 // Estado compacto: sólo el icono. El fondo lo pinta el propio enlace (y no una
 // píldora deslizante aparte) porque su ancho cambia al revelarse el texto.
 const itemClass =
-  'group flex h-11 cursor-pointer items-center rounded-md px-2 text-sm font-medium text-gul-muted outline-none transition-colors hover:bg-gul-ink/10 hover:text-gul-ink focus-visible:bg-gul-ink/10 focus-visible:text-gul-ink';
+  'group flex h-11 cursor-pointer items-center rounded-md px-2 text-sm font-medium outline-none transition-colors hover:bg-gul-ink/10 focus-visible:bg-gul-ink/10';
 // El texto vive en una pista de grid que va de 0fr a 1fr. La caja que recorta
 // tiene ancho 0 mientras el texto conserva el suyo y desborda: las letras se
 // descubren como bajo una cortina, sin desplazarse físicamente, y el icono no
@@ -96,10 +105,13 @@ const labelTextClass =
     <div class="absolute top-full left-0 z-20 mt-2 w-[min(20rem,calc(100vw-2rem))]">
       <ul class="rounded-md border border-gul-line bg-gul-surface/95 p-2 backdrop-blur-md">
         {links.map((link) => (
-          <li>
+          <li data-until={link.until}>
             <a
               href={link.href}
-              class="block rounded-md px-3 py-2 text-sm font-medium text-gul-muted hover:bg-gul-ink/10 hover:text-gul-ink"
+              class:list={[
+                'block rounded-md px-3 py-2 text-sm font-medium hover:bg-gul-ink/10',
+                linkColor(link),
+              ]}
               {...(isExternal(link.href) ? { target: '_blank', rel: 'noopener' } : {})}
             >
               {link.label}
@@ -112,10 +124,10 @@ const labelTextClass =
 
   <ul class="hidden flex-wrap items-center gap-1 md:flex">
     {links.map((link) => (
-      <li>
+      <li data-until={link.until}>
         <a
           href={link.href}
-          class={itemClass}
+          class:list={[itemClass, linkColor(link)]}
           aria-current={isCurrent(link.href) ? 'page' : undefined}
           {...(isExternal(link.href) ? { target: '_blank', rel: 'noopener' } : {})}
         >
@@ -153,6 +165,11 @@ const labelTextClass =
     ))}
   </ul>
 </nav>
+
+<script is:inline>
+  for (const el of document.querySelectorAll('nav [data-until]'))
+    if (Date.now() >= Date.parse(el.dataset.until)) el.remove();
+</script>
 
 <style>
   /* La flecha que @layer base pone en todo <summary> sobra en el burger: su
