@@ -53,6 +53,12 @@ const ogImage = new URL('/og-image.png?v=2', Astro.site); // subir el número al
     <meta name="generator" content={Astro.generator} />
   </head>
   <body class="bg-gul-bg text-gul-ink">
+    <div id="android_open"></div>
+    <script
+      is:inline
+      src="https://keepandroidopen.org/banner.js?lang=es&animation=off&hidebutton=off&id=android_open"
+    ></script>
+
     <slot />
 
     <script>
